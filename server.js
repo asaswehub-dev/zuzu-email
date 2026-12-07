@@ -1,54 +1,181 @@
-// Zuzu backend: zero dependencies. Run with: node server.js
-const http = require("http"), fs = require("fs"), path = require("path");
-const PORT = process.env.PORT || 3000;
+// Zuzu backend: zero dependencies. Run with: npm start
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+
+const PORT = Number(process.env.PORT) || 3000;
 const DB = path.join(__dirname, "data.json");
 const ME = { name: "You", email: "you@zuzu.mail" };
-const H = 3600000;
+const HOUR = 3600000;
 
 function seed() {
-  const n = Date.now();
-  const m = (f, name, e, s, b, h, read, st, to) => ({ f, n: name, e, to: to || ME.email, s, b, time: n - h * H, read, starred: st });
+  const now = Date.now();
+  const make = (folder, name, email, subject, body, hoursAgo, read, starred, to) => ({
+    f: folder,
+    n: name,
+    e: email,
+    to: to || ME.email,
+    s: subject,
+    b: body,
+    time: now - hoursAgo * HOUR,
+    read,
+    starred
+  });
+
   return [
-    m("inbox", "Maya Okafor", "maya@studio.co", "Lunch Thursday?", "Hey! Are you free Thursday around 12:30? There’s a new noodle place by the harbor I’ve been wanting to try.\n\nMaya", 0.3, false, true),
-    m("inbox", "Zuzu Team", "hello@zuzu.mail", "Welcome to Zuzu", "Your inbox is ready, and now it’s saved on this computer.\n\nSend a message to you@zuzu.mail to see it arrive in your inbox.\n\nThe Zuzu team", 1, false, false),
-    m("inbox", "Dev Patel", "dev@northwind.io", "Q4 roadmap draft", "First pass at the Q4 roadmap is ready. Can you review before Friday?\n\nDev", 5, false, false),
-    m("inbox", "Lena Fischer", "lena@fischer.de", "Photos from the coast", "Finally sorted the photos from our trip! I’ll send a shared album link next week.\n\nLena", 50, true, true),
-    m("sent", "You", ME.email, "Re: Weekend plans", "Sounds great, Saturday works for me. See you then!", 30, true, false, "maya@studio.co"),
-  ].map((x, i) => ({ id: i + 1, ...x }));
+    make("inbox", "Maya Okafor", "maya@studio.co", "Lunch Thursday?", "Hey! Are you free Thursday around 12:30? There’s a new noodle place by the harbor I’ve been wanting to try.\n\nMaya", 0.3, false, false),
+    make("inbox", "Zuzu Team", "hello@zuzu.mail", "Welcome to Zuzu", "Your inbox is ready, and now it’s saved on this computer.\n\nSend a message to you@zuzu.mail to see it arrive in your inbox.", 1, false, false),
+    make("inbox", "Dev Patel", "dev@northwind.io", "Q4 roadmap draft", "First pass at the Q4 roadmap is ready. Can you review before Friday?\n\nDev", 5, false, false),
+    make("inbox", "Lena Fischer", "lena@fischer.de", "Photos from the coast", "Finally sorted the photos from our trip! I’ll send a shared album link next week.\n\nLena", 50, true, true),
+    make("sent", "You", ME.email, "Re: Weekend plans", "Sounds great, Saturday works for me. See you then!", 30, true, false, "maya@studio.co")
+  ].map((mail, index) => ({ id: index + 1, ...mail }));
 }
 
-let db = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB, "utf8")) : { next: 100, mails: seed() };
-const save = () => fs.writeFileSync(DB, JSON.stringify(db, null, 2));
-if (!fs.existsSync(DB)) save();
+function loadDatabase() {
+  try {
+    if (fs.existsSync(DB)) {
+      const value = JSON.parse(fs.readFileSync(DB, "utf8"));
+      if (Array.isArray(value.mails)) {
+        const highestId = value.mails.reduce((max, mail) => Math.max(max, Number(mail.id) || 0), 0);
+        return { next: Math.max(Number(value.next) || 100, highestId + 1), mails: value.mails };
+      }
+    }
+  } catch (error) {
+    console.error("Could not read data.json; starting with seeded data:", error.message);
+  }
+
+  return { next: 100, mails: seed() };
+}
+
+let db = loadDatabase();
+
+function saveDatabase() {
+  const temporaryFile = DB + ".tmp";
+  fs.writeFileSync(temporaryFile, JSON.stringify(db, null, 2));
+  fs.renameSync(temporaryFile, DB);
+}
+
+if (!fs.existsSync(DB)) saveDatabase();
 
 const FIELDS = ["f", "n", "e", "to", "s", "b", "time", "read", "starred", "prev"];
-const pick = (o) => Object.fromEntries(FIELDS.filter((k) => k in o).map((k) => [k, o[k]]));
-const send = (res, code, obj) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(obj)); };
-const body = (req) => new Promise((ok) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => { try { ok(JSON.parse(d || "{}")); } catch { ok({}); } }); });
+const pick = (value) => Object.fromEntries(FIELDS.filter((key) => key in value).map((key) => [key, value[key]]));
 
-http.createServer(async (req, res) => {
-  const url = req.url.split("?")[0];
-  if (req.method === "GET" && (url === "/" || url === "/index.html")) {
-    return fs.readFile(path.join(__dirname, "index.html"), (e, d) => {
-      if (e) { res.writeHead(404); return res.end("index.html not found next to server.js"); }
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); res.end(d);
+function send(res, status, value) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store"
+  });
+  res.end(JSON.stringify(value));
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (chunk) => {
+      data += chunk;
+      if (data.length > 1024 * 1024) {
+        reject(new Error("Request body too large"));
+        req.destroy();
+      }
     });
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(data || "{}"));
+      } catch {
+        reject(new Error("Invalid JSON"));
+      }
+    });
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = (req.url || "/").split("?")[0];
+
+    if (req.method === "GET" && (url === "/" || url === "/index.html")) {
+      fs.readFile(path.join(__dirname, "index.html"), (error, data) => {
+        if (error) {
+          res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+          res.end("index.html not found");
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+        res.end(data);
+      });
+      return;
+    }
+
+    if (url === "/api/mails" && req.method === "GET") {
+      send(res, 200, db.mails);
+      return;
+    }
+
+    if (url === "/api/mails" && req.method === "POST") {
+      const mail = { id: db.next++, starred: false, read: true, ...pick(await readBody(req)) };
+      db.mails.push(mail);
+
+      if (mail.f === "sent" && String(mail.to).toLowerCase() === ME.email) {
+        db.mails.push({ ...mail, id: db.next++, f: "inbox", read: false });
+      }
+
+      saveDatabase();
+      send(res, 201, mail);
+      return;
+    }
+
+    const match = url.match(/^\/api\/mails\/(\d+)$/);
+    if (match) {
+      const index = db.mails.findIndex((mail) => mail.id === Number(match[1]));
+      if (index < 0) {
+        send(res, 404, { error: "Message not found" });
+        return;
+      }
+
+      if (req.method === "PATCH") {
+        Object.assign(db.mails[index], pick(await readBody(req)));
+        saveDatabase();
+        send(res, 200, db.mails[index]);
+        return;
+      }
+
+      if (req.method === "DELETE") {
+        db.mails.splice(index, 1);
+        saveDatabase();
+        send(res, 200, { ok: true });
+        return;
+      }
+    }
+
+    if (req.method !== "GET" && req.method !== "POST" && req.method !== "PATCH" && req.method !== "DELETE") {
+      send(res, 405, { error: "Method not allowed" });
+      return;
+    }
+
+    send(res, 404, { error: "Not found" });
+  } catch (error) {
+    send(res, error.message === "Request body too large" ? 413 : 400, { error: error.message });
   }
-  if (url === "/api/mails" && req.method === "GET") return send(res, 200, db.mails);
-  if (url === "/api/mails" && req.method === "POST") {
-    const m = { id: db.next++, starred: false, read: true, ...pick(await body(req)) };
-    db.mails.push(m);
-    // Delivering to yourself puts a copy in your inbox
-    if (m.f === "sent" && String(m.to).toLowerCase() === ME.email)
-      db.mails.push({ ...m, id: db.next++, f: "inbox", read: false });
-    save(); return send(res, 201, m);
+});
+
+let shuttingDown = false;
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log("Received " + signal + "; shutting down.");
+
+  try {
+    saveDatabase();
+  } catch (error) {
+    console.error("Could not save data.json:", error.message);
   }
-  const hit = url.match(/^\/api\/mails\/(\d+)$/);
-  if (hit) {
-    const i = db.mails.findIndex((x) => x.id === +hit[1]);
-    if (i < 0) return send(res, 404, { error: "Message not found" });
-    if (req.method === "PATCH") { Object.assign(db.mails[i], pick(await body(req))); save(); return send(res, 200, db.mails[i]); }
-    if (req.method === "DELETE") { db.mails.splice(i, 1); save(); return send(res, 200, { ok: true }); }
-  }
-  send(res, 404, { error: "Not found" });
-}).listen(PORT, () => console.log("Zuzu is running at http://localhost:" + PORT));
+
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(1), 5000).unref();
+}
+
+process.once("SIGINT", () => shutdown("SIGINT"));
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log("Zuzu is running at http://localhost:" + PORT);
+});
