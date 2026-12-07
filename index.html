@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zuzu Mail</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#F5F4FB;--panel:#FFFFFF;--ink:#1C1A3D;--mute:#6E6C8F;--line:#E4E2F2;--acc:#5B3DF5;--acc-ink:#FFFFFF;--hot:#FF7A2F;--sel:#ECE8FF;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15132B;--panel:#1E1B3C;--ink:#F0EEFF;--mute:#9C99C4;--line:#2E2A57;--acc:#8F78FF;--acc-ink:#15132B;--sel:#2B2656}}
+:root[data-theme="dark"]{--bg:#15132B;--panel:#1E1B3C;--ink:#F0EEFF;--mute:#9C99C4;--line:#2E2A57;--acc:#8F78FF;--acc-ink:#15132B;--sel:#2B2656}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*{box-sizing:border-box}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:400 15px/1.5 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.app{display:grid;grid-template-columns:230px 340px 1fr;height:100%}
+.side{padding:20px 14px;display:flex;flex-direction:column;gap:6px;border-right:1px solid var(--line)}
+.logo{font-weight:800;font-size:34px;letter-spacing:-.04em;padding:0 10px 14px;display:flex;align-items:center;gap:8px}
+.logo i{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50% 50% 50% 8px;background:var(--acc);color:var(--acc-ink);font-style:normal;font-size:22px}
+.compose{background:var(--hot);color:#1C1A3D;font-weight:800;padding:12px 16px;border-radius:999px;margin:0 6px 12px}
+.nav{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:10px;color:var(--mute);text-align:left;width:100%}
+.nav.on{background:var(--sel);color:var(--ink);font-weight:600}
+.nav b{font-size:12px;background:var(--acc);color:var(--acc-ink);padding:0 8px;border-radius:99px}
+.spacer{flex:1}
+.list{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.search{padding:14px;border-bottom:1px solid var(--line)}
+.search input{width:100%;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.rows{overflow:auto;flex:1}
+.row{display:block;width:100%;text-align:left;padding:12px 16px 12px 30px;border-bottom:1px solid var(--line);position:relative}
+.row.on{background:var(--sel)}
+.row.unread::before{content:"";position:absolute;left:12px;top:19px;width:9px;height:9px;border-radius:50%;background:var(--hot)}
+.row .t{display:flex;justify-content:space-between;gap:8px}
+.row .f{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.unread .f,.row.unread .s{font-weight:800}
+.row .d{color:var(--mute);font-size:12px;white-space:nowrap}
+.row .s,.row .p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .p{color:var(--mute);font-size:13px}
+.empty{padding:40px 24px;color:var(--mute);text-align:center}
+.read{padding:28px 36px;overflow:auto;min-height:0}
+.read h2{font-size:28px;line-height:1.15;letter-spacing:-.02em;margin:0 0 16px;font-weight:800}
+.meta{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+.meta small{color:var(--mute);display:block}
+.body{white-space:pre-wrap;max-width:68ch;line-height:1.65}
+.acts{display:flex;gap:8px;margin:0 0 22px;flex-wrap:wrap}
+.btn{padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.btn.p{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+.back{display:none}
+.modal{position:fixed;right:24px;bottom:24px;width:min(520px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 60px rgba(28,26,61,.28);display:none;flex-direction:column;z-index:5}
+.modal.open{display:flex}
+.modal header{display:flex;justify-content:space-between;padding:12px 16px;background:var(--acc);color:var(--acc-ink);border-radius:17px 17px 0 0;font-weight:600}
+.modal input,.modal textarea{border:0;border-bottom:1px solid var(--line);padding:12px 16px;background:transparent;color:var(--ink);font:inherit;width:100%;resize:none}
+.modal textarea{height:200px;border:0}
+.modal footer{display:flex;justify-content:space-between;align-items:center;padding:10px 16px}
+.err{color:var(--hot);font-size:13px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+@media (max-width:860px){
+.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+.side{flex-direction:row;overflow-x:auto;padding:10px;border-right:0;border-bottom:1px solid var(--line);align-items:center}
+.logo{padding:0 8px 0 0;font-size:26px}.logo i{width:28px;height:28px;font-size:17px}
+.compose{margin:0;white-space:nowrap}.nav{width:auto;gap:8px;white-space:nowrap}.spacer{display:none}
+.read{display:none}.app.reading .list{display:none}.app.reading .read{display:block;padding:20px}
+.back{display:inline-block;margin-bottom:12px}
+.modal{right:0;bottom:0;width:100%;border-radius:18px 18px 0 0}
+}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <nav class="side" id="side"></nav>
+  <section class="list">
+    <div class="search"><input id="q" type="search" placeholder="Search mail" aria-label="Search mail"></div>
+    <div class="rows" id="rows"></div>
+  </section>
+  <main class="read" id="read"></main>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-label="New message">
+  <header><span id="mtitle">New message</span><button id="mclose" aria-label="Close">✕</button></header>
+  <input id="mto" placeholder="To" aria-label="To">
+  <input id="msub" placeholder="Subject" aria-label="Subject">
+  <textarea id="mbody" placeholder="Write something…" aria-label="Message"></textarea>
+  <footer><span class="err" id="merr"></span><span><button class="btn" id="msave">Save draft</button> <button class="btn p" id="msend">Send</button></span></footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+var ME={name:"You",email:"you@zuzu.mail"};
+var folders=[["inbox","Inbox"],["starred","Starred"],["sent","Sent"],["drafts","Drafts"],["trash","Trash"]];
+var colors=["#5B3DF5","#E5484D","#0E9F8E","#C2410C","#7C3AED","#2563EB"];
+var mails=[];
+function api(m,u,b){return fetch(u,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json()})}
+function load(){return api("GET","/api/mails").then(function(d){mails=d;render()}).catch(function(){toast("Can’t reach the Zuzu server. Is it running?")})}
+var cur="inbox",sel=null,draftId=null;
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function fmt(t){var d=new Date(t),n=new Date();if(d.toDateString()===n.toDateString())return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});return d.toLocaleDateString([],{month:"short",day:"numeric"})}
+function inView(m){if(cur==="starred")return m.starred&&m.f!=="trash";return m.f===cur}
+function vis(){var q=$("q").value.trim().toLowerCase();return mails.filter(inView).filter(function(m){return !q||(m.n+m.e+m.s+m.b).toLowerCase().indexOf(q)>-1}).sort(function(a,b){return b.time-a.time})}
+function toast(t){var el=$("toast");el.textContent=t;el.className="toast on";clearTimeout(toast.h);toast.h=setTimeout(function(){el.className="toast"},1800)}
+function side(){
+  var h='<div class="logo"><i>z</i>zuzu</div><button class="compose" id="newbtn">Compose</button>';
+  folders.forEach(function(f){var c=f[0]==="inbox"?mails.filter(function(m){return m.f==="inbox"&&!m.read}).length:f[0]==="drafts"?mails.filter(function(m){return m.f==="drafts"}).length:0;
+    h+='<button class="nav'+(cur===f[0]?' on':'')+'" data-f="'+f[0]+'">'+f[1]+(c?'<b>'+c+'</b>':'')+'</button>'});
+  h+='<span class="spacer"></span><button class="nav" id="theme">Switch theme</button>';
+  $("side").innerHTML=h;
+}
+function rows(){
+  var l=vis(),h="";
+  l.forEach(function(m){var who=(cur==="sent"||cur==="drafts")?"To: "+(m.to||"(no recipient)"):m.n;
+    h+='<button class="row'+(m.read?'':' unread')+(sel===m.id?' on':'')+'" data-id="'+m.id+'"><div class="t"><span class="f">'+esc(who)+'</span><span class="d">'+(m.starred?'★ ':'')+fmt(m.time)+'</span></div><div class="s">'+esc(m.s||"(no subject)")+'</div><div class="p">'+esc(m.b.replace(/\s+/g," "))+'</div></button>'});
+  $("rows").innerHTML=h||'<div class="empty">'+(cur==="inbox"?"You’re all caught up.":cur==="trash"?"Trash is empty.":"Nothing here yet.")+'</div>';
+}
+function reader(){
+  var m=mails.filter(function(x){return x.id===sel})[0];
+  if(!m){$("read").innerHTML='<div class="empty">Select a message to read it.</div>';return}
+  var ci=m.e.charCodeAt(0)%colors.length,isTrash=m.f==="trash";
+  var h='<button class="btn back" id="back">‹ Back</button><h2>'+esc(m.s||"(no subject)")+'</h2><div class="acts">';
+  if(m.f==="drafts")h+='<button class="btn p" data-a="edit">Edit draft</button>';
+  else h+='<button class="btn p" data-a="reply">Reply</button>';
+  h+='<button class="btn" data-a="star">'+(m.starred?'Unstar':'Star')+'</button>';
+  if(m.f==="inbox")h+='<button class="btn" data-a="unread">Mark unread</button>';
+  h+=isTrash?'<button class="btn" data-a="restore">Restore</button><button class="btn" data-a="purge">Delete forever</button>':'<button class="btn" data-a="trash">Delete</button>';
+  h+='</div><div class="meta"><span class="av" style="background:'+colors[ci]+'">'+esc(m.n[0])+'</span><div><b>'+esc(m.n)+'</b> <small>'+esc(m.e)+' to '+esc(m.to)+'</small><small>'+new Date(m.time).toLocaleString([],{dateStyle:"medium",timeStyle:"short"})+'</small></div></div><div class="body">'+esc(m.b)+'</div>';
+  $("read").innerHTML=h;
+}
+function render(){side();rows();reader();$("app").className="app"+(sel?" reading":"")}
+function get(id){return mails.filter(function(x){return x.id===id})[0]}
+function openCompose(to,sub,body,id){draftId=id||null;$("mto").value=to||"";$("msub").value=sub||"";$("mbody").value=body||"";$("merr").textContent="";$("mtitle").textContent=sub&&/^Re:/.test(sub)?"Reply":"New message";$("modal").className="modal open";(to?$("mbody"):$("mto")).focus()}
+function closeCompose(){$("modal").className="modal"}
+function save(kind){
+  var to=$("mto").value.trim();
+  if(kind==="sent"){if(!/^\S+@\S+\.\S+$/.test(to)){$("merr").textContent="Enter a valid email address in To.";return}}
+  var body={f:kind,n:ME.name,e:ME.email,to:to,s:$("msub").value.trim(),b:$("mbody").value,time:Date.now(),read:true};
+  var p=draftId?api("PATCH","/api/mails/"+draftId,body):api("POST","/api/mails",body);
+  draftId=null;closeCompose();cur=kind==="sent"?"sent":"drafts";
+  p.then(function(m){sel=m.id;toast(kind==="sent"?"Sent":"Draft saved");return load()});
+}
+document.addEventListener("click",function(e){
+  var t=e.target.closest("button");if(!t)return;
+  if(t.id==="newbtn")return openCompose();
+  if(t.dataset.f){cur=t.dataset.f;sel=null;return render()}
+  if(t.id==="theme"){var r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=dark?"light":"dark";return}
+  if(t.id==="back"){sel=null;return render()}
+  if(t.dataset.id){sel=+t.dataset.id;var m=get(sel);m.read=true;api("PATCH","/api/mails/"+m.id,{read:true});return render()}
+  if(t.dataset.a){var m=get(sel),a=t.dataset.a,mid=m.id;
+    if(a==="reply")openCompose(m.e,/^Re:/.test(m.s)?m.s:"Re: "+m.s,"\n\n— On "+new Date(m.time).toLocaleDateString()+", "+m.n+" wrote:\n"+m.b.split("\n").map(function(x){return "> "+x}).join("\n"));
+    if(a==="edit")openCompose(m.to,m.s,m.b,m.id);
+    if(a==="star"){m.starred=!m.starred;toast(m.starred?"Starred":"Unstarred")}
+    if(a==="unread"){m.read=false;sel=null;toast("Marked unread")}
+    if(a==="trash"){m.prev=m.f;m.f="trash";sel=null;toast("Moved to Trash")}
+    if(a==="restore"){m.f=m.prev||"inbox";sel=null;toast("Restored")}
+    if(a==="purge"){mails.splice(mails.indexOf(m),1);sel=null;toast("Deleted forever")}
+    if(a==="purge")api("DELETE","/api/mails/"+mid);else if(a!=="reply"&&a!=="edit")api("PATCH","/api/mails/"+mid,{read:m.read,starred:m.starred,f:m.f,prev:m.prev||null});
+    return render();}
+});
+$("q").addEventListener("input",rows);
+$("mclose").onclick=closeCompose;
+$("msend").onclick=function(){save("sent")};
+$("msave").onclick=function(){save("drafts")};
+render();load();
+</script>
+</body>
+</html>
